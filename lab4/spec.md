@@ -123,6 +123,22 @@ Join спрацьовує, коли завершено обидві гілки: 
 | 3. Місто не знайдено або не вибрано (радіус 30 км) | ... - Join - D1 так - D2 ні - M7 CityNotFoundError - Кінець (помилка) | REQ6, REQ7 |
 
 
+### Звірка с Sequence:
+
+| Повідомлення процесу | Є в sequence | Збіг назви й напрямку | Примітка |
+|---|---|---|---|
+| M1 createSubscription | scenario1, 2, 3 | так | У процесі аргумент city, у sequence конкретне значення |
+| M2 findCityByName | scenario1, 2, 3 | так | |
+| M3 City / null | scenario1, 2 (City), scenario3 (City \| null) | так | |
+| validateRadius | scenario1, 2 | так, але порядок інший | У sequence після M3, у процесі паралельно, у scenario3 не викликається |
+| M4 save | scenario1 | так | |
+| M5 Subscription(id) | scenario1 | так | |
+| M6 SubscriptionCreated(id) | scenario1 | так | |
+| M7 InvalidRadiusError | scenario2 | так | |
+| M7 CityNotFoundError | scenario3 | так | |
+| M7 ValidationError | scenario1 | немає в процесі | Узагальнена помилка замінена конкретними типами |
+| M7 ServiceUnavailableError, SaveTimeoutError | жодна | ні | Нові повідомлення процесу |
+
 
 
 
