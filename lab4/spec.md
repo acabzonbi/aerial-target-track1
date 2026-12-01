@@ -63,21 +63,23 @@
 |---|---|---|---|
 | 1 | USER | openCreateForm() | Початок |
 | 2 | SubscriptionForm | renderForm() | Дія |
-| 3 | USER | Обирає або вводить місто, вводить радіус (selectCity/enterCity, enterRadius) | Дія |
-| 4 | USER | submitSubscription() | Дія |
-| 5 | SubscriptionForm - SubscriptionService | createSubscription(userId, city, radius) | message 1 (M1) |
-| 6 | SubscriptionService | Приймає M1 і запускає паралельні гілки | Fork |
-| 7a | SubscriptionService - CityCatalog | findCityByName(city) | message 2 (M2) branch A |
-| 7b | CityCatalog - SubscriptionService | City(id, name) або null | message 3 (M3) branch A |
-| 7c | SubscriptionService | Очікує M3, таймаут T1 | Accept/таймаут branch A |
-| 8 | SubscriptionService | validateRadius(radius) | Дія branch B |
-| 9 | SubscriptionService | Об'єднує гілки | Join |
-| 10 | SubscriptionService | Перевіряє результати (D1, D2, D3) | Розгалуження |
-| 11 | SubscriptionService - SubscriptionRepository | save(userId, cityId, radiusKm) | message 4 (M4) |
-| 12 | SubscriptionRepository - SubscriptionService | Subscription(id) | message 5 (M5) |
-| 13 | SubscriptionService | Очікує M5, таймаут T2 | Accept/таймаут |
-| 14 | SubscriptionService - SubscriptionForm | SubscriptionCreated(id) | message 6 (M6) |
-| 15 | SubscriptionForm - USER | showMessage("Підписку створено"); USER бачить результат | Кінець (успіх) |
+| 3 | USER | Починає паралельне введення | Fork |
+| 4a | USER | selectCity(city) або enterCity(city) (значення може бути хибним або порожнім) | Дія branch A |
+| 4b | USER | enterRadius(radius) | Дія branch B |
+| 5 | USER | Обидва поля заповнено | Join |
+| 6 | USER | submitSubscription() | Дія |
+| 7 | SubscriptionForm - SubscriptionService | createSubscription(userId, city, radius) | message 1 (M1) |
+| 8 | SubscriptionService - CityCatalog | findCityByName(city) | message 2 (M2) |
+| 9 | CityCatalog - SubscriptionService | City(id, name) або null | message 3 (M3) |
+| 10 | SubscriptionService | Очікує M3, таймаут T1 | Accept/таймаут |
+| 11 | SubscriptionService | Перевіряє M3 і знайдене місто (D1, D2) | Розгалуження |
+| 12 | SubscriptionService | validateRadius(radius) (лише якщо місто знайдено) | Дія |
+| 13 | SubscriptionService | Перевіряє радіус (D3) | Розгалуження |
+| 14 | SubscriptionService - SubscriptionRepository | save(userId, cityId, radiusKm) | message 4 (M4) |
+| 15 | SubscriptionRepository - SubscriptionService | Subscription(id) | message 5 (M5) |
+| 16 | SubscriptionService | Очікує M5, таймаут T2 | Accept/таймаут |
+| 17 | SubscriptionService - SubscriptionForm | SubscriptionCreated(id) | message 6 (M6) |
+| 18 | SubscriptionForm - USER | showMessage("Підписку створено"); USER бачить результат | Кінець (успіх) |
 | E | SubscriptionService - SubscriptionForm | Помилка (тип залежить від гілки) | message 7 (M7) |
 | E | SubscriptionForm - USER | showError(текст за типом помилки); USER бачить результат | Кінець (помилка) |
 
@@ -86,7 +88,7 @@
 | id | умова | так | ні |
 |---|---|---|---|
 | D1 | M3 отримано до таймауту T1 | перейти до D2 | ServiceUnavailableError (M7), кінець(помилка) |
-| D2 | Місто знайдено | перейти до D3 | CityNotFoundError (M7), кінець(помилка) |
+| D2 | Місто знайдено | validateRadius(radius), потім D3 | CityNotFoundError (M7), кінець(помилка) |
 | D3 | Радіус валідний | M4 save() | InvalidRadiusError (M7), кінець(помилка) |
 | D4 | M5 отримано до таймауту T2 | M6 SubscriptionCreated(id), кінець(успіх) | SaveTimeoutError (M7), кінець (помилка) |
 
@@ -94,9 +96,9 @@
 
 | ID | Відправник - Одержувач | Зміст | Якщо є відповідь | Якщо відповіді немає |
 |---|---|---|---|---|
-| M1 | SubscriptionForm - SubscriptionService | createSubscription(userId, city, radius) | Сервіс виконує fork (відповідь на M1 надходить як M6 або M7) | Форма не отримує M6/M7: поведінка на боці UI не визначена (виходить за межі процесу) |
+| M1 | SubscriptionForm - SubscriptionService | createSubscription(userId, city, radius) | Сервіс починає перевірки (відповідь на M1 надходить як M6 або M7) | Форма не отримує M6/M7: поведінка на боці UI не визначена (виходить за межі процесу) |
 | M2 | SubscriptionService - CityCatalog | findCityByName(city) | M3: City(id, name) або null, далі D2 | Таймаут T1, D1 = "ні": ServiceUnavailableError, підписка не створюється (припущення) |
-| M3 | CityCatalog - SubscriptionService | City(id, name) або null | Гілка A завершена, далі Join | Пізня відповідь після T1 ігнорується (припущення) |
+| M3 | CityCatalog - SubscriptionService | City(id, name) або null | Далі D1 і D2 | Пізня відповідь після T1 ігнорується (припущення) |
 | M4 | SubscriptionService - SubscriptionRepository | save(userId, cityId, radiusKm) | M5: Subscription(id) | Таймаут T2, D4 = "ні": SaveTimeoutError; стан запису невідомий (припущення) |
 | M5 | SubscriptionRepository - SubscriptionService | Subscription(id) | Далі M6 | Дивитися M4 |
 | M6 | SubscriptionService - SubscriptionForm | SubscriptionCreated(id) | Форма показує "Підписку створено" | N/A (кінець процесу) |
@@ -106,50 +108,10 @@
 
 ### FORK/JOIN
 
-Після прийому M1 SubscriptionService запускає паралельно дві незалежні перевірки:
-- Гілка A: запит до CityCatalog (M2), очікування відповіді M3 з таймаутом T1;
-- Гілка B: локальна перевірка радіуса`validateRadius(radius).
+На початку процесу USER заповнює дві незалежні частини форми паралельно:
+- Гілка A: місто (selectCity або enterCity);
+- Гілка B: радіус (enterRadius).
 
-Join спрацьовує, коли завершено обидві гілки: гілка A завершується відповіддю M3 або таймаутом T1, гілка B миттєво.
+Порядок заповнення не визначений. Join спрацьовує, коли обидва поля мають значення (воно може бути хибним, а для міста навіть порожнім), після чого USER підтверджує форму (submitSubscription).
 
-## Аудит
-
-### Звірка з UC:
-
-| Сценарій | Шлях у процесі | REQ |
-|---|---|---|
-| 1. Успішне створення (Київ, 20км) | 1 - 2 - 3 - 4 - M1 - Fork - (M2/M3 || валідація) - Join - D1 так - D2 так - D3 так - M4/M5 - D4 так - M6 - Кінець(успіх) | REQ1, REQ2 |
-| 2. Некоректний радіус (Львів) | ... - Join - D1 так - D2 так - D3 ні - M7 InvalidRadiusError - Кінець(помилка) | REQ3–REQ5 |
-| 3. Місто не знайдено або не вибрано (радіус 30 км) | ... - Join - D1 так - D2 ні - M7 CityNotFoundError - Кінець (помилка) | REQ6, REQ7 |
-
-
-### Звірка с Sequence:
-
-| Повідомлення процесу | Є в sequence | Збіг назви й напрямку | Примітка |
-|---|---|---|---|
-| M1 createSubscription | scenario1, 2, 3 | так | У процесі аргумент city, у sequence конкретне значення |
-| M2 findCityByName | scenario1, 2, 3 | так | |
-| M3 City / null | scenario1, 2 (City), scenario3 (City \| null) | так | |
-| validateRadius | scenario1, 2 | так, але порядок інший | У sequence після M3, у процесі паралельно, у scenario3 не викликається |
-| M4 save | scenario1 | так | |
-| M5 Subscription(id) | scenario1 | так | |
-| M6 SubscriptionCreated(id) | scenario1 | так | |
-| M7 InvalidRadiusError | scenario2 | так | |
-| M7 CityNotFoundError | scenario3 | так | |
-| M7 ValidationError | scenario1 | немає в процесі | Узагальнена помилка замінена конкретними типами |
-| M7 ServiceUnavailableError, SaveTimeoutError | жодна | ні | Нові повідомлення процесу |
-
-
-### Чекліст
-
-- [x] Кожен вузол, крім кінцевих, має вихідний перехід
-- [x] Кожне розгалуження D1–D4 має обидва виходи (так і ні)
-- [x] Усі вузли досяжні від початку
-- [x] З кожного вузла досяжний один із двох кінцевих (успіх або помилка)
-- [x] Fork має 2 вихідні гілки, Join має 2 вхідні
-- [x] Для кожного повідомлення задано відправника, одержувача й реакцію на відсутність відповіді
-- [x] Умови D1–D4 взаємовиключні й вичерпні
-
-
-
-
+Перевірки на боці SubscriptionService виконуються послідовно, як у sequence-діаграмах: спочатку пошук міста (M2, M3), потім validateRadius(radius) лише якщо місто знайдено.

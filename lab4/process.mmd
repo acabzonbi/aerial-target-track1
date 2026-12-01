@@ -14,13 +14,11 @@ flowchart LR
 
     subgraph L_SERV["SubscriptionService"]
         S0["accept M1"]
-        Fork["══ FORK ══"]:::bar
         S1["M2 send:<br/>findCityByName(city)"]
         S2["accept M3 або таймаут T1"]
-        S3["validateRadius(radius)<br/>(внутрішній виклик)"]
-        Join["══ JOIN ══"]:::bar
         D1{"M3 отримано<br/>до T1?"}
         D2{"Місто знайдено?"}
+        S3["validateRadius(radius)<br/>(внутрішній виклик)"]
         D3{"Радіус валідний?"}
         S4["M4 send:<br/>save(userId, cityId, radiusKm)"]
         S5["accept M5 або таймаут T2"]
@@ -41,32 +39,31 @@ flowchart LR
 
     subgraph L_USER["USER (актор)"]
         U1["openCreateForm()"]
-        U2["selectCity / enterCity<br/>enterRadius()"]
+        Fork0["══ FORK ══"]:::bar
+        U2a["selectCity(city) або enterCity(city)<br/>(значення може бути хибним або порожнім)"]
+        U2b["enterRadius(radius)"]
+        Join0["══ JOIN ══"]:::bar
         U3["submitSubscription()"]
         U4(["Бачить: «Підписку створено»"])
         U5(["Бачить повідомлення про помилку"])
     end
 
-
-
-
-
     EndOk((("●"))):::startEnd
     EndErr((("●"))):::startEnd
 
     %% потік керування
-    Start --> U1 --> F1 --> U2 --> U3 --> F2
-    S0 --> Fork
-    Fork --> S1
-    Fork --> S3
-    S1 --> S2
-    S2 --> Join
-    S3 --> Join
-    Join --> D1
+    Start --> U1 --> F1 --> Fork0
+    Fork0 --> U2a
+    Fork0 --> U2b
+    U2a --> Join0
+    U2b --> Join0
+    Join0 --> U3 --> F2
+    S0 --> S1 --> S2 --> D1
     D1 -- "ні" --> E1
     D1 -- "так" --> D2
     D2 -- "ні (не знайдено / не обрано)" --> E2
-    D2 -- "так" --> D3
+    D2 -- "так (City)" --> S3
+    S3 --> D3
     D3 -- "ні" --> E3
     D3 -- "так" --> S4
     S4 --> S5
