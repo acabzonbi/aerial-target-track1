@@ -7,6 +7,8 @@
 | 1. Успішне створення (Київ, 20км) | 1 - 2 - Fork - (4a ∥ 4b) - Join - 6 - M1 - M2 - M3 - D1 так - D2 так - validateRadius - D3 так - M4/M5 - D4 так - M6 - Кінець(успіх) | REQ1, REQ2 |
 | 2. Некоректний радіус (Львів) | ... - M3 - D1 так - D2 так - validateRadius - D3 ні - M7 InvalidRadiusError - Кінець(помилка) | REQ3–REQ5 |
 | 3. Місто не знайдено або не вибрано (радіус 30 км) | ... - M3 - D1 так - D2 ні - M7 CityNotFoundError - Кінець (помилка) | REQ6, REQ7 |
+| Немає в Gherkin: довідник не відповів | ... - M2 - D1 ні - M7 ServiceUnavailableError - Кінець(помилка) | PR1, PR3, PR4 |
+| Немає в Gherkin: сховище не відповіло | ... - M4 - D4 ні - M7 SaveTimeoutError - Кінець(помилка) | PR2, PR3, PR4 |
 
 
 ### Звірка с Sequence:
@@ -24,7 +26,7 @@
 | M7 InvalidRadiusError | scenario2 | так | |
 | M7 CityNotFoundError | scenario3 | так | |
 | M7 ValidationError | scenario1 | немає в процесі | Узагальнена помилка замінена конкретними типами |
-| M7 ServiceUnavailableError, SaveTimeoutError | жодна | ні | Нові повідомлення процесу |
+| M7 ServiceUnavailableError, SaveTimeoutError | жодна | ні | Нові повідомлення процесу (PR1, PR2), у sequence гілок таймауту немає |
 
 
 ### Чекліст
@@ -41,3 +43,5 @@
 ### Топ-3 розбіжності
 
 1. **Паралельна валідація суперечила порядку в sequence** Було: у scenario1 і scenario2 validateRadius викликається після відповіді CityCatalog, а в scenario3 при невдалому пошуку міста validateRadius() не викликається взагалі, тоді як у процесі validateRadius виконувався паралельно з findCityByName. Виправлення: процес зроблено послідовним, як у sequence (M2/M3, потім validateRadius лише якщо місто знайдено; у scenario3 validateRadius не викликається), sequence-діаграми не змінювалися. Паралельну гілку Fork/Join перенесено на початок процесу: USER одночасно заповнює місто й радіус. Наслідок: sequence фіксує порядок "спершу місто, потім радіус", а процес його не вимагає; на поведінку системи це не впливає, бо submitSubscription відбувається після Join.
+
+2. **Нема гілок "відповіді немає" ні в UC, ні в sequence - виправлено на рівні вимог.** Було: передумова Gherkin "довідник доступний" виключає недоступність каталогу, у NFR5 є ліміт 3с, але немає поведінки при його перевищенні, а ServiceUnavailableError і SaveTimeoutError немає в жодній sequence-діаграмі; після SaveTimeoutError невідомо, чи підписку збережено. Виправлення: поведінку без відповіді оформлено вимогами PR1-PR4 у spec (EARS, виведені з NFR5): PR1 для CityCatalog, PR2 для SubscriptionRepository (успіх не повідомляється, автоматичного повтору немає, щоб не створити дублікат), PR3 для пізніх відповідей, PR4 для бюджету T1 + T2 <= 3с; діаграма, розгалуження D1 і D4 та таблиця повідомлень посилаються на них, а шляхи таймаутів додано до звірки з UC.

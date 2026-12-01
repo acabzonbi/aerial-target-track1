@@ -87,24 +87,37 @@
 
 | id | умова | так | ні |
 |---|---|---|---|
-| D1 | M3 отримано до таймауту T1 | перейти до D2 | ServiceUnavailableError (M7), кінець(помилка) |
+| D1 | M3 отримано до таймауту T1 | перейти до D2 | ServiceUnavailableError (M7) (PR1), кінець(помилка) |
 | D2 | Місто знайдено | validateRadius(radius), потім D3 | CityNotFoundError (M7), кінець(помилка) |
 | D3 | Радіус валідний | M4 save() | InvalidRadiusError (M7), кінець(помилка) |
-| D4 | M5 отримано до таймауту T2 | M6 SubscriptionCreated(id), кінець(успіх) | SaveTimeoutError (M7), кінець (помилка) |
+| D4 | M5 отримано до таймауту T2 | M6 SubscriptionCreated(id), кінець(успіх) | SaveTimeoutError (M7) (PR2), кінець (помилка) |
 
 ## Повідомлення
 
 | ID | Відправник - Одержувач | Зміст | Якщо є відповідь | Якщо відповіді немає |
 |---|---|---|---|---|
 | M1 | SubscriptionForm - SubscriptionService | createSubscription(userId, city, radius) | Сервіс починає перевірки (відповідь на M1 надходить як M6 або M7) | Форма не отримує M6/M7: поведінка на боці UI не визначена (виходить за межі процесу) |
-| M2 | SubscriptionService - CityCatalog | findCityByName(city) | M3: City(id, name) або null, далі D2 | Таймаут T1, D1 = "ні": ServiceUnavailableError, підписка не створюється (припущення) |
-| M3 | CityCatalog - SubscriptionService | City(id, name) або null | Далі D1 і D2 | Пізня відповідь після T1 ігнорується (припущення) |
-| M4 | SubscriptionService - SubscriptionRepository | save(userId, cityId, radiusKm) | M5: Subscription(id) | Таймаут T2, D4 = "ні": SaveTimeoutError; стан запису невідомий (припущення) |
+| M2 | SubscriptionService - CityCatalog | findCityByName(city) | M3: City(id, name) або null, далі D2 | Таймаут T1, D1 = "ні": ServiceUnavailableError, підписка не створюється (PR1) |
+| M3 | CityCatalog - SubscriptionService | City(id, name) або null | Далі D1 і D2 | Пізня відповідь після T1 ігнорується (PR3) |
+| M4 | SubscriptionService - SubscriptionRepository | save(userId, cityId, radiusKm) | M5: Subscription(id) | Таймаут T2, D4 = "ні": SaveTimeoutError; стан запису невідомий (PR2) |
 | M5 | SubscriptionRepository - SubscriptionService | Subscription(id) | Далі M6 | Дивитися M4 |
 | M6 | SubscriptionService - SubscriptionForm | SubscriptionCreated(id) | Форма показує "Підписку створено" | N/A (кінець процесу) |
 | M7 | SubscriptionService - SubscriptionForm | Помилка: ServiceUnavailableError, CityNotFoundError, InvalidRadiusError, SaveTimeoutError | Форма показує showError() | N/A (кінець процесу) |
 
 Таймаути (припущення): NFR5 обмежує обробку запиту 3 секундами, тому T1 + T2 <= 3с; пропонується T1 = 1с і T2 = 1,5с (0,5с запасу). Значення потрібно підтвердити.
+
+### Відсутність відповіді
+
+Передумова Gherkin "довідник міст доступний" не каже, що робити при таймауті. Тому поведінку без відповіді визначено окремими вимогами (EARS), виведеними з NFR5:
+
+| id | Вимога |
+|---|---|
+| PR1 | Коли SubscriptionService не отримує відповідь M3 від CityCatalog протягом T1, система не повинна створювати підписку і повинна повернути ServiceUnavailableError. |
+| PR2 | Коли SubscriptionService не отримує відповідь M5 від SubscriptionRepository протягом T2, система не повинна повідомляти про успішне створення підписки, повинна повернути SaveTimeoutError з повідомленням, що створення не підтверджено, і не повинна повторювати збереження автоматично. |
+| PR3 | Коли відповідь M3 або M5 надходить після спливу T1 або T2 відповідно, система повинна ігнорувати цю відповідь. |
+| PR4 | Система повинна задавати T1 і T2 так, щоб T1 + T2 <= 3с (NFR5). |
+
+PR2 забороняє автоматичний повтор, бо після SaveTimeoutError невідомо, чи підписку збережено, і повтор міг би створити дублікат.
 
 ### FORK/JOIN
 

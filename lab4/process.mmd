@@ -27,7 +27,7 @@ flowchart LR
         E1["M7 send:<br/>ServiceUnavailableError"]
         E2["M7 send:<br/>CityNotFoundError"]
         E3["M7 send:<br/>InvalidRadiusError"]
-        E4["M7 send:<br/>SaveTimeoutError"]
+        E4["M7 send:<br/>SaveTimeoutError<br/>(створення не підтверджено)"]
     end
 
     subgraph L_FORM["SubscriptionForm (UI)"]
@@ -59,7 +59,7 @@ flowchart LR
     U2b --> Join0
     Join0 --> U3 --> F2
     S0 --> S1 --> S2 --> D1
-    D1 -- "ні" --> E1
+    D1 -- "ні (PR1)" --> E1
     D1 -- "так" --> D2
     D2 -- "ні (не знайдено / не обрано)" --> E2
     D2 -- "так (City)" --> S3
@@ -68,7 +68,7 @@ flowchart LR
     D3 -- "так" --> S4
     S4 --> S5
     S5 --> D4
-    D4 -- "ні" --> E4
+    D4 -- "ні (PR2)" --> E4
     D4 -- "так" --> S6
     C1 --> C2
     R1 --> R2
