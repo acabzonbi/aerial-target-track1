@@ -81,15 +81,15 @@
 | 17 | SubscriptionService - SubscriptionForm | SubscriptionCreated(id) | message 6 (M6) |
 | 18 | SubscriptionForm - USER | showMessage("Підписку створено"); USER бачить результат | Кінець (успіх) |
 | E | SubscriptionService - SubscriptionForm | Помилка (тип залежить від гілки) | message 7 (M7) |
-| E | SubscriptionForm - USER | showError(текст за типом помилки); USER бачить результат | Кінець (помилка) |
+| E | SubscriptionForm - USER | showError(текст за типом і reason помилки); USER бачить результат | Кінець (помилка) |
 
 ## Розгалуження
 
 | id | умова | так | ні |
 |---|---|---|---|
 | D1 | M3 отримано до таймауту T1 | перейти до D2 | ServiceUnavailableError (M7) (PR1), кінець(помилка) |
-| D2 | Місто знайдено | validateRadius(radius), потім D3 | CityNotFoundError (M7), кінець(помилка) |
-| D3 | Радіус валідний | M4 save() | InvalidRadiusError (M7), кінець(помилка) |
+| D2 | Місто знайдено | validateRadius(radius), потім D3 | CityNotFoundError з reason (M7), кінець(помилка) |
+| D3 | Радіус валідний | M4 save() | InvalidRadiusError з reason (M7), кінець(помилка) |
 | D4 | M5 отримано до таймауту T2 | M6 SubscriptionCreated(id), кінець(успіх) | SaveTimeoutError (M7) (PR2), кінець (помилка) |
 
 ## Повідомлення
@@ -102,7 +102,7 @@
 | M4 | SubscriptionService - SubscriptionRepository | save(userId, cityId, radiusKm) | M5: Subscription(id) | Таймаут T2, D4 = "ні": SaveTimeoutError; стан запису невідомий (PR2) |
 | M5 | SubscriptionRepository - SubscriptionService | Subscription(id) | Далі M6 | Дивитися M4 |
 | M6 | SubscriptionService - SubscriptionForm | SubscriptionCreated(id) | Форма показує "Підписку створено" | N/A (кінець процесу) |
-| M7 | SubscriptionService - SubscriptionForm | Помилка: ServiceUnavailableError, CityNotFoundError, InvalidRadiusError, SaveTimeoutError | Форма показує showError() | N/A (кінець процесу) |
+| M7 | SubscriptionService - SubscriptionForm | Помилка: ServiceUnavailableError, CityNotFoundError, InvalidRadiusError, SaveTimeoutError (CityNotFoundError і InvalidRadiusError несуть reason) | Форма показує showError() з текстом за типом і reason | N/A (кінець процесу) |
 
 Таймаути (припущення): NFR5 обмежує обробку запиту 3 секундами, тому T1 + T2 <= 3с; пропонується T1 = 1с і T2 = 1,5с (0,5с запасу). Значення потрібно підтвердити.
 
@@ -118,6 +118,23 @@
 | PR4 | Система повинна задавати T1 і T2 так, щоб T1 + T2 <= 3с (NFR5). |
 
 PR2 забороняє автоматичний повтор, бо після SaveTimeoutError невідомо, чи підписку збережено, і повтор міг би створити дублікат.
+
+### Типи помилок і тексти
+
+Помилки M7 побудовано як ієрархію: ValidationError (загальний тип зі scenario1) має два види, InvalidRadiusError і CityNotFoundError. Кожен вид несе reason, за яким SubscriptionForm вибирає точний текст з EARS (REQ3-REQ7). ServiceUnavailableError і SaveTimeoutError не є видами ValidationError.
+
+| Тип помилки | reason | Коли виникає | REQ | Текст у showError() |
+|---|---|---|---|---|
+| InvalidRadiusError | NOT_INTEGER | значення не є цілим числом або є від'ємним (текст, дробове, порожнє поле тощо) | REQ5 | "Радіус має бути цілим числом від 5 до 100 км" |
+| InvalidRadiusError | TOO_SMALL | ціле число менше 5 | REQ3 | "Радіус має бути не менше 5км" |
+| InvalidRadiusError | TOO_LARGE | ціле число більше 100 | REQ4 | "Радіус має бути не більше 100 км" |
+| CityNotFoundError | NOT_CHOSEN | значення міста порожнє | REQ6 | "Необхідно обрати місто" |
+| CityNotFoundError | NOT_IN_CATALOG | назву не знайдено в довіднику (M3 = null) | REQ7 | "Місто не знайдено у довіднику" |
+| ServiceUnavailableError | - | PR1 | - | текст в EARS не визначено |
+| SaveTimeoutError | - | PR2 | PR2 | повідомлення, що створення не підтверджено |
+
+Якщо значення радіуса підпадає під кілька причин (наприклад, -3), обирається перша за порядком у таблиці (припущення).
+
 
 ### FORK/JOIN
 

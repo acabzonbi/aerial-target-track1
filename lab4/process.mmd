@@ -25,8 +25,8 @@ flowchart LR
         D4{"M5 отримано<br/>до T2?"}
         S6["M6 send:<br/>SubscriptionCreated(id)"]
         E1["M7 send:<br/>ServiceUnavailableError"]
-        E2["M7 send:<br/>CityNotFoundError"]
-        E3["M7 send:<br/>InvalidRadiusError"]
+        E2["M7 send:<br/>CityNotFoundError<br/>(reason: NOT_CHOSEN / NOT_IN_CATALOG)"]
+        E3["M7 send:<br/>InvalidRadiusError<br/>(reason: TOO_SMALL / TOO_LARGE / NOT_INTEGER)"]
         E4["M7 send:<br/>SaveTimeoutError<br/>(створення не підтверджено)"]
     end
 
@@ -34,7 +34,7 @@ flowchart LR
         F1["renderForm()"]
         F2["M1 send:<br/>createSubscription(userId, city, radius)"]
         F3["accept M6:<br/>showMessage(«Підписку створено»)"]
-        F4["accept M7:<br/>showError(текст за типом помилки)"]
+        F4["accept M7:<br/>showError(текст за типом і reason помилки)"]
     end
 
     subgraph L_USER["USER (актор)"]
